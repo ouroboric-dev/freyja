@@ -9,7 +9,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: "22"
-      - run: node --version
+      - name: Install Node 22
+        run: |
+          curl -fsSL https://nodejs.org/dist/v22.24.0/node-v22.24.0-linux-x64.tar.xz -o /tmp/node.tar.xz
+          curl -fsSL https://nodejs.org/dist/v22.24.0/SHAS256SUMS.txt | grep ' node-v22.24.0-linux-x64.tar.xz$' | sha256sum -c -
+          sudo tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1
+          node --version
