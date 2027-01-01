@@ -176,6 +176,49 @@ describe('worker routes', () => {
     assert.equal(response.status, 401);
   });
 
+  test('the sign-in path with only a CF_Authorization cookie redirects to the board', async () => {
+    // /__signin is protected, but the assertion may arrive as the
+    // cookie Access set at sign-in instead of the header.
+    stubJwksFetch();
+    const response = await worker.fetch(
+      new Request(`${BOARD_URL}/__signin`, {
+        headers: { cookie: `CF_Authorization=${signAssertion()}` },
+      }),
+      env,
+    );
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), `${BOARD_URL}/`);
+  });
+
+  test('the sign-in path with an expired cookie assertion returns 401', async () => {
+    stubJwksFetch();
+    const response = await worker.fetch(
+      new Request(`${BOARD_URL}/__signin`, {
+        headers: { cookie: `CF_Authorization=${signAssertion({ exp: Math.floor(Date.now() / 1000) - 60 })}` },
+      }),
+      env,
+    );
+    assert.equal(response.status, 401);
+  });
+
+  test('a write route with an expired cookie-only assertion returns 401 and never calls the Container', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    stubJwksFetch();
+    const response = await worker.fetch(
+      new Request(`${BOARD_URL}/api/issues`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          cookie: `CF_Authorization=${signAssertion({ exp: Math.floor(Date.now() / 1000) - 60 })}`,
+        },
+        body: JSON.stringify({ title: 'Nope' }),
+      }),
+      withBinding(calls),
+    );
+    assert.equal(response.status, 401);
+    assert.deepEqual(calls, []);
+  });
+
   test('a write route with an expired assertion returns 401 and never calls the Container', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     stubJwksFetch();
@@ -268,6 +311,52 @@ describe('worker routes', () => {
     );
     assert.equal(response.status, 200);
     assert.equal(seenBody, JSON.stringify({ reason: 'shipped it' }));
+  });
+
+  test('a write whose container call returns 422 passes the status and body through', async () => {
+    stubJwksFetch();
+    const binding = {
+      idFromName: () => ({ kind: 'container-id' }),
+      get: () => ({
+        fetch: async () => Response.json({ error: 'request body is not valid JSON' }, { status: 422 }),
+      }),
+    };
+    const response = await worker.fetch(
+      new Request(`${BOARD_URL}/api/issues/bd-1/close`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'cf-access-jwt-assertion': signAssertion(),
+        },
+        body: JSON.stringify({}),
+      }),
+      { ...withBinding([]), BOARD_BRIDGE: binding },
+    );
+    assert.equal(response.status, 422);
+    assert.deepEqual(await response.json(), { error: 'request body is not valid JSON' });
+  });
+
+  test('a write whose container call returns 502 passes the status through', async () => {
+    stubJwksFetch();
+    const binding = {
+      idFromName: () => ({ kind: 'container-id' }),
+      get: () => ({
+        fetch: async () => Response.json({ error: 'bd dolt push failed' }, { status: 502 }),
+      }),
+    };
+    const response = await worker.fetch(
+      new Request(`${BOARD_URL}/api/issues/bd-1`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          'cf-access-jwt-assertion': signAssertion(),
+        },
+        body: JSON.stringify({ status: 'in_progress' }),
+      }),
+      { ...withBinding([]), BOARD_BRIDGE: binding },
+    );
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: 'bd dolt push failed' });
   });
 
   test('a write route with a made-up email forwards its mapped public name, not the email', async () => {

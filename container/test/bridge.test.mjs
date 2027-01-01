@@ -336,6 +336,59 @@ describe('bridge writes', { concurrency: 1 }, () => {
     ]);
   });
 
+  test('a close with an empty body runs pull, close without a reason, then push', async () => {
+    // Dragging a card to Done sends {} (no reason); the bridge must
+    // not treat a present-but-empty body as missing.
+    writeFileSync(logFile, '');
+    const response = await fetch(`${baseUrl}/issues/bd-42/close`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-beads-actor': 'founder@example.test' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(argvLog(), [
+      'dolt pull',
+      'close --json bd-42',
+      'dolt push',
+    ]);
+  });
+
+  test('a close with a non-JSON body returns 422 without running bd', async () => {
+    writeFileSync(logFile, '');
+    const response = await fetch(`${baseUrl}/issues/bd-42/close`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-beads-actor': 'founder@example.test' },
+      body: 'not json at all',
+    });
+    assert.equal(response.status, 422);
+    assert.deepEqual(await response.json(), { error: 'request body is not valid JSON' });
+    assert.deepEqual(argvLog(), []);
+  });
+
+  test('a patch with a non-JSON body returns 422 without running bd', async () => {
+    writeFileSync(logFile, '');
+    const response = await fetch(`${baseUrl}/issues/bd-42`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', 'x-beads-actor': 'founder@example.test' },
+      body: '[object Request]',
+    });
+    assert.equal(response.status, 422);
+    assert.deepEqual(await response.json(), { error: 'request body is not valid JSON' });
+    assert.deepEqual(argvLog(), []);
+  });
+
+  test('a non-ASCII actor header reaches bd as BEADS_ACTOR unchanged', async () => {
+    writeFileSync(logFile, '');
+    writeFileSync(envLogFile, '');
+    const response = await fetch(`${baseUrl}/issues/bd-42`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', 'x-beads-actor': 'Bruno Valério' },
+      body: JSON.stringify({ status: 'in_progress' }),
+    });
+    assert.equal(response.status, 200);
+    assert.ok(envLog().some((line) => line.startsWith('actor=Bruno Valério ')));
+  });
+
   test('a bd refusal on a write returns 422', async () => {
     writeFileSync(logFile, '');
     process.env.BD_STUB_REFUSE = '1';
