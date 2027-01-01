@@ -306,6 +306,9 @@ export default {
       return jsonError(502, 'container unreachable');
     }
 
+    if (isWrite && !upstream.ok) {
+      console.warn(`write: container returned ${upstream.status} for ${request.method} ${url.pathname}`);
+    }
     const response = new Response(upstream.body, upstream);
     if (isRead && ttl > 0) {
       response.headers.set('cache-control', `public, max-age=${ttl}`);
