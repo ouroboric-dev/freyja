@@ -294,6 +294,7 @@ describe('bridge writes', { concurrency: 1 }, () => {
       assert.equal(response.status, 502);
       const body = await response.json();
       assert.equal('error' in body, true);
+      assert.match(body.error, /bd dolt push failed: push failed/);
       assert.equal('id' in body, false);
       assert.deepEqual(argvLog(), [
         'dolt pull',

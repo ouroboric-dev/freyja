@@ -55,6 +55,13 @@ function runBd(args, env, actor) {
   });
 }
 
+// First line of bd's stderr, flattened and truncated, so a failed
+// pull/push names its reason instead of a bare 502.
+function stderrDetail(result) {
+  const first = String(result.stderr ?? '').split('\n')[0]?.trim() ?? '';
+  return first ? `: ${first.slice(0, 200)}` : '';
+}
+
 function classifyBdFailure(result) {
   if (result.code === 13 || REFUSAL_PATTERN.test(result.stderr)) {
     return 422;
@@ -164,7 +171,7 @@ export function createBoardServer(options = {}) {
 
     const pull = async () => {
       const result = await runBd(['dolt', 'pull'], env, actorValue);
-      return result.code === 0 ? null : { status: 502, error: 'bd dolt pull failed' };
+      return result.code === 0 ? null : { status: 502, error: `bd dolt pull failed${stderrDetail(result)}` };
     };
 
     const runMain = async (args, successStatus) => {
@@ -206,7 +213,7 @@ export function createBoardServer(options = {}) {
       }
       const push = await runBd(['dolt', 'push'], env, actorValue);
       if (push.code !== 0) {
-        return { status: 502, error: 'bd dolt push failed' };
+        return { status: 502, error: `bd dolt push failed${stderrDetail(push)}` };
       }
       return main;
     };
