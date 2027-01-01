@@ -37,7 +37,8 @@ needs a real `bd`, a network, or credentials.
 
 ## Deploying (by hand)
 
-Deployment is not part of this change. In outline:
+See [`docs/manual-deploy.md`](docs/manual-deploy.md) for the
+full guide. In outline:
 
 1. Publish the `bd` base image to GHCR with the umbrella's
    `scripts/publish-beads-base.sh` (it builds
