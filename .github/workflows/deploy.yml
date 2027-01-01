@@ -67,6 +67,11 @@ jobs:
           import os, pathlib
           p = pathlib.Path("wrangler.toml.example")
           t = p.read_text()
+          # Fail the deploy rather than silently generating a config
+          # with an empty value: an empty AUDIENCE made every sign-in
+          # fail verification with "AUDIENCE is not configured".
+          for name in ("TEAM_DOMAIN", "AUDIENCE", "BOARD_ACTORS", "FREYJA_BASE_IMAGE"):
+              assert os.environ.get(name, "").strip(), f"{name} is not set"
           subs = {
               '"example-team"': f'"{os.environ["TEAM_DOMAIN"]}"',
               '"example-audience"': f'"{os.environ["AUDIENCE"]}"',
