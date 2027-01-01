@@ -1,0 +1,76 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui-react/package-lock.json
+
+      - name: Test and build the frontend
+        working-directory: ui-react
+        run: |
+          npm ci
+          npm run test
+          npm run build
+
+      - name: Test the Worker and bridge
+        run: node --test worker/test/access.test.ts container/test/bridge.test.mjs
+
+      - name: Generate wrangler.toml
+        env:
+          TEAM_DOMAIN: ${{ vars.TEAM_DOMAIN }}
+          AUDIENCE: ${{ vars.AUDIENCE }}
+          BOARD_ACTORS: ${{ vars.BOARD_ACTORS }}
+          FREYJA_BASE_IMAGE: ${{ vars.FREYJA_BASE_IMAGE }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib
+          p = pathlib.Path("wrangler.toml.example")
+          t = p.read_text()
+          subs = {
+              '"example-team"': f'"{os.environ["TEAM_DOMAIN"]}"',
+              '"example-audience"': f'"{os.environ["AUDIENCE"]}"',
+              '\'{"founder@example.test": "founder"}\'': os.environ["BOARD_ACTORS"],
+              "ghcr.io/ouroboric-dev/board-beads-base:bd1.4.2-REPLACE-RECIPE-ID": os.environ["FREYJA_BASE_IMAGE"],
+          }
+          for old, new in subs.items():
+              assert old in t, f"placeholder missing: {old}"
+              t = t.replace(old, new)
+          pathlib.Path("wrangler.toml").write_text(t)
+          PY
+
+      - name: Set Worker secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          BOARD_REMOTE: ${{ secrets.BOARD_REMOTE }}
+          DOLT_CRED_JWK: ${{ secrets.DOLT_CRED_JWK }}
+        run: |
+          npm install --global wrangler@4
+          printf '%s' "$BOARD_REMOTE" | wrangler secret put BOARD_REMOTE
+          printf '%s' "$DOLT_CRED_JWK" | wrangler secret put DOLT_CRED_JWK
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npm install --global wrangler@4
+          wrangler deploy

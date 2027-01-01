@@ -1,6 +1,6 @@
-# Example Worker configuration. Copy to board/wrangler.toml and replace
+# Example Worker configuration. Copy to wrangler.toml and replace
 # every placeholder with the real deployment values. The file is run
-# from board/, so the paths below are relative to board/.
+# from the repo root, so the paths below are relative to it.
 
 name = "board"
 main = "./worker/src/entry.ts"
@@ -35,10 +35,10 @@ run_worker_first = ["/api/*"]
 
 # The bridge Container (worker/src/container.ts). Wrangler builds
 # ./container/Containerfile on deploy; BASE names the bd base image
-# in a registry (built by scripts/beads.sh setup from the pinned
-# Scotty recipe, then pushed). Replace the recipe id below with the
-# one `scripts/beads.sh setup` reports. No credential value, account
-# name or home path belongs in this file.
+# in a registry, published by the umbrella's
+# `scripts/publish-beads-base.sh` from the pinned Scotty recipe.
+# Replace the recipe id below with the published tag. No credential
+# value, account name or home path belongs in this file.
 [[containers]]
 class_name = "BoardBridge"
 scheduling_policy = "durable_object"
