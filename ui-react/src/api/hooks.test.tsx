@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { useCloseIssue, useCreateIssue, useIssue, useIssues, useUpdateIssue } from "./hooks";
@@ -169,6 +169,38 @@ describe("write mutations", () => {
       { kind: "close", id: "ou-2", body: { reason: "done" } },
     ]);
   });
+  it("update moves the issue in the list cache optimistically and rolls back on error", async () => {
+    let release!: (value: unknown) => void;
+    const fetchMock = vi.fn(async (_url: string, init?: { method?: string }) =>
+      init?.method === "GET" ? jsonResponse(200, issues) : new Promise((resolve) => { release = resolve; }));
+    vi.stubGlobal("fetch", fetchMock);
+    const client = makeClient();
+    const { result: listResult } = renderHook(() => useIssues(), { wrapper: wrapper(client) });
+    await waitFor(() => expect(listResult.current.isSuccess).toBe(true));
+    const { result } = renderHook(() => useUpdateIssue(), { wrapper: wrapper(client) });
+    act(() => result.current.mutate({ id: "ou-1", body: { status: "in_progress" } }));
+    // Optimistic: the cached list shows the new status before the write resolves.
+    await waitFor(() => expect(listResult.current.data?.find((i) => i.id === "ou-1")?.status).toBe("in_progress"));
+    release(jsonResponse(422, { error: "bad" }));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    await waitFor(() => expect(listResult.current.data?.find((i) => i.id === "ou-1")?.status).toBe("open"));
+  });
+
+  it("close marks the issue closed optimistically", async () => {
+    let release!: (value: unknown) => void;
+    const fetchMock = vi.fn(async (_url: string, init?: { method?: string }) =>
+      init?.method === "GET" ? jsonResponse(200, issues) : new Promise((resolve) => { release = resolve; }));
+    vi.stubGlobal("fetch", fetchMock);
+    const client = makeClient();
+    const { result: listResult } = renderHook(() => useIssues(), { wrapper: wrapper(client) });
+    await waitFor(() => expect(listResult.current.isSuccess).toBe(true));
+    const { result } = renderHook(() => useCloseIssue(), { wrapper: wrapper(client) });
+    act(() => result.current.mutate({ id: "ou-1", reason: "done" }));
+    await waitFor(() => expect(listResult.current.data?.find((i) => i.id === "ou-1")?.status).toBe("closed"));
+    release(jsonResponse(200, { id: "ou-1", status: "closed" }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  });
+
   it("does not enqueue on non-401 errors", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(422, { error: "bad" })));
     const { result } = renderHook(() => useCreateIssue(), { wrapper: wrapper(makeClient()) });

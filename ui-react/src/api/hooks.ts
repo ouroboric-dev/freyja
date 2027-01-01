@@ -46,10 +46,21 @@ export function useIssue(id: string | undefined) {
 function useWriteMutation<TVars, TEnqueue>(opts: {
   mutationFn: (vars: TVars) => Promise<unknown>;
   enqueue: (vars: TVars) => TEnqueue;
+  /** Apply a provisional change to the list cache. Writes take
+   * seconds (pull, bd, push to DoltHub); without this the board
+   * looks dead until the response lands. */
+  optimistic?: (vars: TVars) => (prev: Issue[] | undefined) => Issue[] | undefined;
 }) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: opts.mutationFn,
+    onMutate: async (vars) => {
+      if (!opts.optimistic) return { previous: undefined as Issue[] | undefined };
+      await queryClient.cancelQueries({ queryKey: ISSUES_QUERY_KEY });
+      const previous = queryClient.getQueryData<Issue[]>(ISSUES_QUERY_KEY);
+      queryClient.setQueryData<Issue[]>(ISSUES_QUERY_KEY, opts.optimistic(vars)(previous));
+      return { previous };
+    },
     onSuccess: (data, vars) => {
       queryClient.invalidateQueries({ queryKey: ISSUES_QUERY_KEY });
       // Update/close carry the id in the variables; create only has
@@ -63,7 +74,14 @@ function useWriteMutation<TVars, TEnqueue>(opts: {
         queryClient.invalidateQueries({ queryKey: ["issue", id] });
       }
     },
-    onError: (error, vars) => {
+    onError: (error, vars, context) => {
+      // Roll the provisional change back, then refetch: the server
+      // may have applied the write even when the client saw an
+      // error (e.g. the fetch was aborted by a refresh).
+      if (context?.previous !== undefined) {
+        queryClient.setQueryData(ISSUES_QUERY_KEY, context.previous);
+      }
+      queryClient.invalidateQueries({ queryKey: ISSUES_QUERY_KEY });
       if (isSignInNeeded(error)) {
         storePendingAction(getApi().pendingStorage, opts.enqueue(vars) as never);
         // Let the page-level pending banner re-read the queue.
@@ -84,6 +102,10 @@ export function useUpdateIssue() {
   return useWriteMutation<{ id: string; body: UpdateBody }, { kind: "update"; id: string; body: UpdateBody }>({
     mutationFn: ({ id, body }) => getApi().update(id, body),
     enqueue: ({ id, body }) => ({ kind: "update", id, body }),
+    optimistic: ({ id, body }) => (prev) =>
+      typeof body.status === "string"
+        ? prev?.map((issue): Issue => (issue.id === id ? { ...issue, status: body.status as string } : issue))
+        : prev,
   });
 }
 
@@ -91,5 +113,6 @@ export function useCloseIssue() {
   return useWriteMutation<{ id: string; reason?: string }, { kind: "close"; id: string; body: Record<string, unknown> }>({
     mutationFn: ({ id, reason }) => getApi().close(id, reason),
     enqueue: ({ id, reason }) => ({ kind: "close", id, body: reason === undefined ? {} : { reason } }),
+    optimistic: ({ id }) => (prev) => prev?.map((issue) => (issue.id === id ? { ...issue, status: "closed" } : issue)),
   });
 }

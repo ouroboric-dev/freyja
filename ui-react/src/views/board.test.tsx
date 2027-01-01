@@ -120,6 +120,16 @@ describe("Board fetch-error state", () => {
     expect(await screen.findByText(/cannot close blocked issue: ou-1 is blocked by \[ou-2\]/)).toBeInTheDocument();
   });
 
+  it("shows no alert when a drag fetch is aborted (e.g. by a refresh)", async () => {
+    queryState = { data: issues, isPending: false, isError: false, isFetching: false, dataUpdatedAt: 0, error: null, refetch: vi.fn() };
+    renderBoard();
+    expect(await screen.findByText("First issue")).toBeInTheDocument();
+    await act(async () => { dragEndHandler!({ active: { id: "ou-1" }, over: { id: "in_progress" } }); });
+    const callbacks = updateMutate.mock.calls[0][1];
+    await act(async () => { callbacks.onError(new DOMException("The user aborted a request.", "AbortError")); });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("is status-aware: 401 prompts sign-in, 409 names the conflict", async () => {
     queryState = { ...queryState, isError: true, error: new ApiError(401, "no"), data: issues };
     const first = renderBoard();
