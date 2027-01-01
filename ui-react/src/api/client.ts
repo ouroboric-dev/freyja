@@ -113,7 +113,7 @@ export class BoardApi {
     }
     const response = await this.fetchFn(path, init);
     const status = response.status;
-    if (status === 301 || status === 302 || status === 303 || status === 307 || status === 308 || (response.type as string) === "opaque-redirect") {
+    if (status === 301 || status === 302 || status === 303 || status === 307 || status === 308 || (response.type as string) === "opaqueredirect") {
       throw new ApiError(401, "Sign-in required");
     }
     const ok = response.ok ?? (status >= 200 && status < 300);

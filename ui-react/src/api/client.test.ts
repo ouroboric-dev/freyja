@@ -95,6 +95,14 @@ describe("BoardApi errors", () => {
     expect(isSignInNeeded(err)).toBe(true);
     expect(calls[0].init?.redirect).toBe("manual");
   });
+  it("an opaque redirect (status 0, type opaqueredirect) throws ApiError 401", async () => {
+    // Chrome reports a manual-redirect response as status 0 with type
+    // "opaqueredirect" (no hyphen), not as the 302 itself.
+    const opaque = { status: 0, ok: false, type: "opaqueredirect", async text() { return ""; } };
+    const err = await new BoardApi(stubFetch(() => opaque).fetchFn as never, memoryStorage()).update("ou-7", { status: "in_progress" }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError); expect((err as ApiError).status).toBe(401);
+    expect(isSignInNeeded(err)).toBe(true);
+  });
   it("422 without error field / empty error falls back to non-empty status message", async () => {
     for (const body of [{ detail: "nope" }, { error: "" }]) {
       const err = await new BoardApi(stubFetch(() => jsonResponse(422, body)).fetchFn as never, memoryStorage()).create({ title: "" }).catch((e: unknown) => e);
