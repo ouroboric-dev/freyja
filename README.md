@@ -1,6 +1,8 @@
-# Board backend
+# Freyja
 
-The server side of the public tracker board (tracker item `ou-b7s.6`).
+The public tracker board: a React UI, a Cloudflare Worker and
+a bridge Container over the DoltHub tracker.
+
 A Cloudflare Worker verifies Cloudflare Access assertions on write
 routes and proxies to a Node Container bridge, which shells out to the
 pinned `bd` 1.4.2, pulling before reads and writes and pushing after
