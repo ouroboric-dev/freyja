@@ -105,3 +105,33 @@ PATH=/tmp/cf-shim:$PATH npx wrangler@4 deploy
 
 Record the steps taken in tracker item `ou-9s6.3`, without
 secrets.
+
+## Automated deploy
+
+`.github/workflows/deploy.yml` repeats steps 3–5 on every
+push to `main`: it runs the test suites, builds the
+frontend, generates `wrangler.toml` from the example, sets
+the Worker secrets, and deploys. The runner has Docker, so
+no shim is needed there. The public path overrides (step 2)
+stay a one-time dashboard setting; the workflow cannot
+change them.
+
+Configure it once on the freyja repo, under Settings →
+Secrets and variables → Actions. Variables:
+
+- `TEAM_DOMAIN`, `BOARD_ACTORS` (the JSON email → public
+  name map), `FREYJA_BASE_IMAGE` (the published GHCR ref
+  from step 1), `CLOUDFLARE_ACCOUNT_ID`.
+
+Secrets:
+
+- `AUDIENCE` (the Access application's audience tag; it is
+  public, but it is kept here with the other deployment
+  identifiers), `CLOUDFLARE_API_TOKEN` (Workers edit plus
+  Containers edit), `BOARD_REMOTE` (the DoltHub remote
+  URL), and `DOLT_CRED_JWK` (base64 of
+  `~/.dolt/creds/*.jwk`, as in step 4).
+
+A merge to `main` then deploys on its own; a failed run can
+be re-run from the Actions tab. Hand deploys (above) remain
+the recovery path when the workflow itself is broken.
