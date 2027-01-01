@@ -145,6 +145,9 @@ export function Board() {
   }
   function onDragEnd(event: DragEndEvent) {
     setOverId(null);
+    // One write at a time: a second drop while the first is still in
+    // flight (pull, bd, push) would race it and confuse both.
+    if (update.isPending || close.isPending) return;
     const { active: dragged, over } = event;
     if (!over) return;
     const issue = byId.get(String(dragged.id));
@@ -156,6 +159,10 @@ export function Board() {
     const onDragError = (error: unknown) => {
       // A 401 queues a pending action and the page banner offers
       // sign-in; every other failure must be visible, not swallowed.
+      // An abort (e.g. the page was refreshed mid-write) is not a
+      // failure: the write may still have landed, and the error
+      // handler's refetch reconciles the board with the server.
+      if (error instanceof DOMException && error.name === "AbortError") return;
       if (isSignInNeeded(error)) return;
       if (error instanceof ApiError && error.status === 422) setDragError(error.message);
       else if (error instanceof ApiError && error.status >= 500) setDragError("The tracker returned an error. Try again.");
