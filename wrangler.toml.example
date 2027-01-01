@@ -37,7 +37,9 @@ BOARD_ACTORS = '{"founder@example.test": "founder"}'
 [assets]
 directory = "./ui-react/dist"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*"]
+# /__signin is the Worker-triggered Access challenge for unsigned
+# writes; it must reach the Worker, not the SPA fallback.
+run_worker_first = ["/api/*", "/__signin"]
 
 # The bridge Container (worker/src/container.ts). Wrangler builds
 # ./container/Containerfile on deploy; BASE names the bd base image

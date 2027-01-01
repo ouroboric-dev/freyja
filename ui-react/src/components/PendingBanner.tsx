@@ -92,6 +92,7 @@ export function PendingBanner() {
     <div role="alert" className="mx-4 mt-4 flex flex-wrap items-center gap-3 rounded-md border border-warn bg-surface p-4 text-small">
       <p>You have a change waiting: {describePending(pending)}.{queued > 1 ? " More are queued behind it." : ""} Sign in, then retry.</p>
       {error ? <p role="alert">{error}</p> : null}
+      <a href="/__signin" className="text-accent-text underline">Sign in</a>
       <Button type="button" size="sm" onClick={retryPending}>Retry</Button>
       <Button type="button" size="sm" variant="outline" onClick={discardPending}>{discardArmed ? "Confirm discard" : "Discard"}</Button>
     </div>

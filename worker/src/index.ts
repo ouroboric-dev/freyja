@@ -3,6 +3,9 @@
 // for a short TTL; write routes require a valid assertion and pass the
 // verified identity's public name (from BOARD_ACTORS) to the Container as
 // the bd actor (X-Beads-Actor). The email itself is never forwarded.
+// A write with no assertion redirects to /__signin, a path the Access
+// application does not make public, so Access challenges the browser and
+// issues the assertion; once signed in, /__signin bounces back to /.
 // No dependencies: signature verification uses the WebCrypto API.
 
 export interface AccessClaims {
@@ -191,6 +194,23 @@ function cacheTtl(env: WorkerEnv): number {
 export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url);
+
+    // Sign-in bounce: Access challenges this path (it is not a public
+    // override), so a verified assertion here means the browser just
+    // signed in; send it back to the board. Without one, refuse.
+    if (url.pathname === '/__signin') {
+      const assertion = request.headers.get('Cf-Access-Jwt-Assertion');
+      if (assertion) {
+        try {
+          await verifyAccessAssertion(assertion, env.TEAM_DOMAIN ?? '', env.AUDIENCE ?? '');
+          return Response.redirect(new URL('/', request.url), 302);
+        } catch {
+          // Fall through to the refusal below.
+        }
+      }
+      return jsonError(401, 'unauthorized');
+    }
+
     const isWrite = isWriteRoute(request.method, url.pathname);
     const isRead = isReadRoute(request.method, url.pathname);
     if (!isWrite && !isRead) {
@@ -205,7 +225,11 @@ export default {
     if (isWrite) {
       const assertion = request.headers.get('Cf-Access-Jwt-Assertion');
       if (!assertion) {
-        return jsonError(401, 'unauthorized');
+        // No assertion at all: send the browser to the protected
+        // sign-in path so Access can challenge it. An assertion
+        // that fails verification below is refused, not redirected,
+        // so a signed-in non-writer does not loop through login.
+        return Response.redirect(new URL('/__signin', request.url), 302);
       }
       try {
         const claims = await verifyAccessAssertion(

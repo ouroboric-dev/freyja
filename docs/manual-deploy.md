@@ -34,6 +34,30 @@ providers → GitHub, with the OAuth app's Client ID and
 secret). Policy: Allow, Include → GitHub organization
 `ouroboric-dev`. Note the app's audience tag.
 
+Then make the board public and keep only sign-in protected.
+In the application, go to Destinations → Manage public paths
+and add, one per line:
+
+```text
+/
+/epics
+/epics/*
+/graph
+/needs-you
+/issue/*
+/assets/*
+/fonts/*
+/logo/*
+/api/*
+```
+
+Access policies cannot tell a read from a write on the same
+path, so `/api/*` is public too; the Worker refuses or
+redirects unsigned writes itself. `/__signin` is deliberately
+left out: unsigned writes redirect there, Access challenges
+the browser, and the Worker bounces a signed-in visitor back
+to `/`.
+
 ## 3. Configure
 
 From the `products/freyja` checkout:
@@ -72,9 +96,12 @@ PATH=/tmp/cf-shim:$PATH npx wrangler@4 deploy
 
 ## 6. Verify
 
-- Guest: the board loads read-only.
+- Guest: the board loads read-only; `/api/issues` returns
+  issues without signing in.
 - Signed in via Access: a write succeeds.
-- Unsigned write: refused (401).
+- Unsigned write: redirects to `/__signin` (302), never a
+  write; an assertion that fails verification is refused
+  (401).
 
 Record the steps taken in tracker item `ou-9s6.3`, without
 secrets.

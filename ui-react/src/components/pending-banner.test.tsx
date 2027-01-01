@@ -26,6 +26,12 @@ describe("PendingBanner", () => {
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
+  it("offers a Sign in link to the sign-in path", () => {
+    seed([{ kind: "update", id: "ou-1", body: { status: "in_progress" } }]);
+    render(<PendingBanner />);
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/__signin");
+  });
+
   it("Retry replays the head update and clears it on success", async () => {
     seed([{ kind: "update", id: "ou-1", body: { status: "in_progress" } }]);
     render(<PendingBanner />);

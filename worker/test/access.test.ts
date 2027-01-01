@@ -118,7 +118,7 @@ describe('verifyAccessAssertion', () => {
 });
 
 describe('worker routes', () => {
-  test('a write route without an assertion returns 401 and never calls the Container', async () => {
+  test('a write route without an assertion redirects to sign-in and never calls the Container', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     const response = await worker.fetch(
       new Request(`${BOARD_URL}/api/issues`, {
@@ -126,10 +126,54 @@ describe('worker routes', () => {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ title: 'Nope' }),
       }),
-      env,
+      withBinding(calls),
+    );
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), `${BOARD_URL}/__signin`);
+    assert.deepEqual(calls, []);
+  });
+
+  test('a write route with an assertion that fails verification returns 401 and never calls the Container', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    stubJwksFetch();
+    const response = await worker.fetch(
+      new Request(`${BOARD_URL}/api/issues`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'cf-access-jwt-assertion': 'not-a-jwt' },
+        body: JSON.stringify({ title: 'Nope' }),
+      }),
+      withBinding(calls),
     );
     assert.equal(response.status, 401);
     assert.deepEqual(calls, []);
+  });
+
+  test('the sign-in path with a valid assertion redirects to the board', async () => {
+    stubJwksFetch();
+    const response = await worker.fetch(
+      new Request(`${BOARD_URL}/__signin`, {
+        headers: { 'cf-access-jwt-assertion': signAssertion() },
+      }),
+      env,
+    );
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), `${BOARD_URL}/`);
+  });
+
+  test('the sign-in path without an assertion returns 401', async () => {
+    const response = await worker.fetch(new Request(`${BOARD_URL}/__signin`), env);
+    assert.equal(response.status, 401);
+  });
+
+  test('the sign-in path with an expired assertion returns 401', async () => {
+    stubJwksFetch();
+    const response = await worker.fetch(
+      new Request(`${BOARD_URL}/__signin`, {
+        headers: { 'cf-access-jwt-assertion': signAssertion({ exp: Math.floor(Date.now() / 1000) - 60 }) },
+      }),
+      env,
+    );
+    assert.equal(response.status, 401);
   });
 
   test('a write route with an expired assertion returns 401 and never calls the Container', async () => {
@@ -279,7 +323,7 @@ describe('worker routes', () => {
     );
   });
 
-  test('a respond route without an assertion returns 401 and never calls the Container', async () => {
+  test('a respond route without an assertion redirects to sign-in and never calls the Container', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     stubJwksFetch();
     const testEnv = withBinding(calls);
@@ -291,7 +335,8 @@ describe('worker routes', () => {
       }),
       testEnv,
     );
-    assert.equal(response.status, 401);
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), `${BOARD_URL}/__signin`);
     assert.deepEqual(calls, []);
   });
 
