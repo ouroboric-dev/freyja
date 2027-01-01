@@ -241,6 +241,35 @@ describe('worker routes', () => {
     assert.equal(calls[0].headers.get('x-beads-actor'), 'founder');
   });
 
+  test('a write forwards the JSON body bytes intact to the container', async () => {
+    // Passing the incoming Request as the forwarded body corrupts it
+    // in workerd; the body must travel as bytes.
+    stubJwksFetch();
+    let seenBody = '';
+    const binding = {
+      idFromName: () => ({ kind: 'container-id' }),
+      get: () => ({
+        fetch: async (request: Request) => {
+          seenBody = await request.text();
+          return Response.json({ id: 'bd-1', status: 'closed' }, { status: 200 });
+        },
+      }),
+    };
+    const response = await worker.fetch(
+      new Request(`${BOARD_URL}/api/issues/bd-1/close`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'cf-access-jwt-assertion': signAssertion(),
+        },
+        body: JSON.stringify({ reason: 'shipped it' }),
+      }),
+      { ...withBinding([]), BOARD_BRIDGE: binding },
+    );
+    assert.equal(response.status, 200);
+    assert.equal(seenBody, JSON.stringify({ reason: 'shipped it' }));
+  });
+
   test('a write route with a made-up email forwards its mapped public name, not the email', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     stubJwksFetch();

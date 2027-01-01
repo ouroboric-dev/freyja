@@ -295,11 +295,17 @@ export default {
     let upstream: Response;
     try {
       const stub = env.BOARD_BRIDGE.get(env.BOARD_BRIDGE.idFromName('board-bridge'));
+      // Forward the body as bytes, not as the incoming Request: passing
+      // a Request as a body corrupts it in workerd, and the container
+      // then refuses every write with "request body is not valid JSON".
+      const body = ['POST', 'PATCH'].includes(request.method)
+        ? await request.arrayBuffer()
+        : undefined;
       upstream = await stub.fetch(
         new Request(target, {
           method: request.method,
           headers,
-          body: ['POST', 'PATCH'].includes(request.method) ? request : undefined,
+          body,
         }),
       );
     } catch {
