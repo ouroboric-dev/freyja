@@ -102,13 +102,20 @@ export class BoardApi {
   }
 
   async request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const init: RequestInit = { method };
+    // Never follow redirects: an unsigned write 302s to /__signin, and
+    // Access then redirects cross-origin to the login host with no CORS
+    // headers, so following makes fetch throw instead of returning a
+    // response. A redirect response is surfaced as sign-in needed below.
+    const init: RequestInit = { method, redirect: "manual" };
     if (body !== undefined) {
       init.headers = { "content-type": "application/json" };
       init.body = JSON.stringify(body);
     }
     const response = await this.fetchFn(path, init);
     const status = response.status;
+    if (status === 301 || status === 302 || status === 303 || status === 307 || status === 308 || (response.type as string) === "opaque-redirect") {
+      throw new ApiError(401, "Sign-in required");
+    }
     const ok = response.ok ?? (status >= 200 && status < 300);
     const parsed = await readJson(response);
     if (!ok) {
