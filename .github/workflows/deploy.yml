@@ -17,11 +17,31 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      # actions/setup-node is not available on this repo, so
+      # install Node from the official tarball instead.
+      - name: Install Node 22
+        run: |
+          fetch() {
+            for attempt in 1 2 3; do
+              curl -fsSL "$1" -o "$2" && return 0
+              echo "fetch of $1 failed (attempt $attempt), retrying"
+              sleep 5
+            done
+            echo "fetch of $1 failed after 3 attempts" >&2
+            return 1
+          }
+          fetch https://nodejs.org/dist/v22.24.0/node-v22.24.0-linux-x64.tar.xz /tmp/node-v22.24.0-linux-x64.tar.xz
+          fetch https://nodejs.org/dist/v22.24.0/SHASUMS256.txt /tmp/SHASUMS256.txt
+          (cd /tmp && grep ' node-v22.24.0-linux-x64.tar.xz$' /tmp/SHASUMS256.txt | sha256sum -c -)
+          sudo tar -xJf /tmp/node-v22.24.0-linux-x64.tar.xz -C /usr/local --strip-components=1
+          node --version
+      - name: Cache npm
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: ui-react/package-lock.json
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('ui-react/package-lock.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-
 
       - name: Test and build the frontend
         working-directory: ui-react
