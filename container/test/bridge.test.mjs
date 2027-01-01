@@ -34,6 +34,10 @@ if [ "$1" != "dolt" ] && [ "\${BD_STUB_MAIN_FAIL:-0}" = "1" ]; then
   echo "boom" >&2
   exit 1
 fi
+if [ "$1" = "close" ] && [ "\${BD_STUB_CLOSE_BLOCKED:-0}" = "1" ]; then
+  echo '{"error":"1 of 1 issues failed to close","failed":[{"id":"bd-42","error":"cannot close blocked issue: bd-42 is blocked by [bd-1] (use --force to override)"}],"schema_version":1}'
+  exit 1
+fi
 case "$1" in
   list) echo '[{"id":"bd-1","title":"First"}]' ;;
   show) echo '{"id":"bd-42","title":"First"}' ;;
@@ -74,6 +78,7 @@ function resetStubFlags() {
   delete process.env.BD_STUB_PULL_FAIL;
   delete process.env.BD_STUB_REFUSE;
   delete process.env.BD_STUB_MAIN_FAIL;
+  delete process.env.BD_STUB_CLOSE_BLOCKED;
 }
 
 async function listen(srv) {
@@ -334,6 +339,23 @@ describe('bridge writes', { concurrency: 1 }, () => {
       'close --json bd-42 --reason done',
       'dolt push',
     ]);
+  });
+
+  test('closing a blocked issue returns 422 with bd refusal reason and never pushes', async () => {
+    writeFileSync(logFile, '');
+    process.env.BD_STUB_CLOSE_BLOCKED = '1';
+    try {
+      const response = await fetch(`${baseUrl}/issues/bd-42/close`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-beads-actor': 'founder@example.test' },
+        body: JSON.stringify({}),
+      });
+      assert.equal(response.status, 422);
+      assert.match((await response.json()).error, /cannot close blocked issue: bd-42 is blocked by \[bd-1\]/);
+      assert.deepEqual(argvLog(), ['dolt pull', 'close --json bd-42']);
+    } finally {
+      resetStubFlags();
+    }
   });
 
   test('a close with an empty body runs pull, close without a reason, then push', async () => {
