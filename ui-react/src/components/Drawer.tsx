@@ -103,7 +103,6 @@ export function Drawer({ issue, open, onOpenChange, allIssues = [] }: DrawerProp
     } else {
       setPending((current) => (current && current.id !== id ? null : current));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, id]);
 
   // Initial focus on the title, not the destructive Close button.

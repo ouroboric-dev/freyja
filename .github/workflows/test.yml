@@ -20,9 +20,10 @@ jobs:
           cache-dependency-path: ui-react/package-lock.json
       - name: Test the Worker and bridge
         run: node --test worker/test/access.test.ts container/test/bridge.test.mjs
-      - name: Test and build the frontend
+      - name: Lint, test and build the frontend
         working-directory: ui-react
         run: |
           npm ci
+          npm run lint
           npm run test
           npm run build
