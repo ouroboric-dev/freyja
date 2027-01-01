@@ -204,9 +204,14 @@ export default {
         try {
           await verifyAccessAssertion(assertion, env.TEAM_DOMAIN ?? '', env.AUDIENCE ?? '');
           return Response.redirect(new URL('/', request.url), 302);
-        } catch {
+        } catch (error) {
+          // Log the reason (never the assertion itself) so a rejected
+          // sign-in can be diagnosed from the Worker logs.
+          console.warn('__signin: assertion rejected:', error instanceof Error ? error.message : String(error));
           // Fall through to the refusal below.
         }
+      } else {
+        console.warn('__signin: request without an Access assertion');
       }
       return jsonError(401, 'unauthorized');
     }
@@ -239,9 +244,11 @@ export default {
         );
         actor = publicActor(claims, env);
         if (!actor) {
+          console.warn('write: verified identity has no BOARD_ACTORS entry');
           return jsonError(401, 'unauthorized');
         }
-      } catch {
+      } catch (error) {
+        console.warn('write: assertion rejected:', error instanceof Error ? error.message : String(error));
         return jsonError(401, 'unauthorized');
       }
     }
