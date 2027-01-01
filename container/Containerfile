@@ -23,6 +23,12 @@ FROM ${BASE}
 
 ENV HOME=/tmp
 ENV BEADS_DIR=/data/.beads
+USER root
+# The bd base image is a slim Node image with no CA bundle, so
+# bd cannot verify DoltHub's TLS certificate.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /data/.beads
 ENV PORT=8080
 ENV BD_NON_INTERACTIVE=1
 
