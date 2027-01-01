@@ -36,7 +36,10 @@ jobs:
       - name: Generate wrangler.toml
         env:
           TEAM_DOMAIN: ${{ vars.TEAM_DOMAIN }}
-          AUDIENCE: ${{ vars.AUDIENCE }}
+          # The audience tag is public (it appears in Access login
+          # URLs), but it is kept in secrets with the other
+          # deployment identifiers that must not be printed.
+          AUDIENCE: ${{ secrets.AUDIENCE }}
           BOARD_ACTORS: ${{ vars.BOARD_ACTORS }}
           FREYJA_BASE_IMAGE: ${{ vars.FREYJA_BASE_IMAGE }}
         run: |

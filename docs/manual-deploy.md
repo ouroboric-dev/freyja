@@ -117,18 +117,20 @@ stay a one-time dashboard setting; the workflow cannot
 change them.
 
 Configure it once on the freyja repo, under Settings →
-Secrets and variables → Actions. Variables (no secrets):
+Secrets and variables → Actions. Variables:
 
-- `TEAM_DOMAIN`, `AUDIENCE`, `BOARD_ACTORS` (the JSON
-  email → public name map), `FREYJA_BASE_IMAGE` (the
-  published GHCR ref from step 1), `CLOUDFLARE_ACCOUNT_ID`.
+- `TEAM_DOMAIN`, `BOARD_ACTORS` (the JSON email → public
+  name map), `FREYJA_BASE_IMAGE` (the published GHCR ref
+  from step 1), `CLOUDFLARE_ACCOUNT_ID`.
 
 Secrets:
 
-- `CLOUDFLARE_API_TOKEN` (Workers edit plus Containers
-  edit), `BOARD_REMOTE` (the DoltHub remote URL), and
-  `DOLT_CRED_JWK` (base64 of `~/.dolt/creds/*.jwk`, as in
-  step 4).
+- `AUDIENCE` (the Access application's audience tag; it is
+  public, but it is kept here with the other deployment
+  identifiers), `CLOUDFLARE_API_TOKEN` (Workers edit plus
+  Containers edit), `BOARD_REMOTE` (the DoltHub remote
+  URL), and `DOLT_CRED_JWK` (base64 of
+  `~/.dolt/creds/*.jwk`, as in step 4).
 
 A merge to `main` then deploys on its own; a failed run can
 be re-run from the Actions tab. Hand deploys (above) remain
