@@ -6,6 +6,12 @@ name = "board"
 main = "./worker/src/entry.ts"
 compatibility_date = "2026-12-30"
 
+# The board's public hostname, on a zone whose nameservers point at
+# Cloudflare. The Access application protects this host.
+[[routes]]
+pattern = "ouroboric.dev"
+custom_domain = true
+
 [vars]
 # Cloudflare Access team subdomain (the <team> in
 # https://<team>.cloudflareaccess.com). The Worker fetches the team's

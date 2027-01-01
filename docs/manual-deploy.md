@@ -45,7 +45,9 @@ cp wrangler.toml.example wrangler.toml
 
 Edit `wrangler.toml` (gitignored): `TEAM_DOMAIN`, `AUDIENCE`
 (from step 2), `BOARD_ACTORS` (email → public name), and
-`build_vars.BASE` = the GHCR ref from step 1.
+`build_vars.BASE` = the GHCR ref from step 1. The
+`[[routes]]` entry attaches the `ouroboric.dev` custom
+domain on deploy, so no dashboard step is needed.
 
 ## 4. Secrets
 
