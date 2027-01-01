@@ -84,6 +84,17 @@ describe("BoardApi errors", () => {
     const err = await new BoardApi(stubFetch(() => textResponse(200, "<html>Sign in</html>")).fetchFn as never, memoryStorage()).create({ title: "X" }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError); expect((err as ApiError).status).toBe(401);
   });
+  it("a 302 redirect on a write throws ApiError 401 and requests do not follow redirects", async () => {
+    // Unsigned writes 302 to /__signin; Access then redirects cross-origin
+    // to the login host with no CORS headers, so following the redirect
+    // makes fetch throw instead of returning a response. The client must
+    // not follow and must surface the redirect as sign-in needed.
+    const { calls, fetchFn } = stubFetch(() => textResponse(302, ""));
+    const err = await new BoardApi(fetchFn as never, memoryStorage()).update("ou-7", { status: "in_progress" }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError); expect((err as ApiError).status).toBe(401);
+    expect(isSignInNeeded(err)).toBe(true);
+    expect(calls[0].init?.redirect).toBe("manual");
+  });
   it("422 without error field / empty error falls back to non-empty status message", async () => {
     for (const body of [{ detail: "nope" }, { error: "" }]) {
       const err = await new BoardApi(stubFetch(() => jsonResponse(422, body)).fetchFn as never, memoryStorage()).create({ title: "" }).catch((e: unknown) => e);
