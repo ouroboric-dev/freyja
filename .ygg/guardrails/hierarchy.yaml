@@ -1,0 +1,4 @@
+# The layer above this repository, whose rules bind it. The hook check-layers reads this file, and a run stops for a
+# person's approval at a change to it.
+version: 1
+parent: https://github.com/ouroboric-dev/ouroboric.git
