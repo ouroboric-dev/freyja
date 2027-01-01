@@ -70,7 +70,10 @@ jobs:
           subs = {
               '"example-team"': f'"{os.environ["TEAM_DOMAIN"]}"',
               '"example-audience"': f'"{os.environ["AUDIENCE"]}"',
-              '\'{"founder@example.test": "founder"}\'': os.environ["BOARD_ACTORS"],
+              # BOARD_ACTORS is plain JSON in the variable; the
+              # example holds it as a TOML literal string, so the
+              # generated file needs the single quotes around it.
+              '\'{"founder@example.test": "founder"}\'': f"'{os.environ['BOARD_ACTORS']}'",
               "ghcr.io/ouroboric-dev/board-beads-base:bd1.4.2-REPLACE-RECIPE-ID": os.environ["FREYJA_BASE_IMAGE"],
           }
           for old, new in subs.items():
