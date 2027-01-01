@@ -24,6 +24,6 @@ jobs:
           }
           fetch https://nodejs.org/dist/v22.24.0/node-v22.24.0-linux-x64.tar.xz /tmp/node.tar.xz
           fetch https://nodejs.org/dist/v22.24.0/SHASUMS256.txt /tmp/SHASUMS256.txt
-          grep ' node-v22.24.0-linux-x64.tar.xz$' /tmp/SHASUMS256.txt | sha256sum -c -
+          (cd /tmp && grep ' node-v22.24.0-linux-x64.tar.xz$' /tmp/SHASUMS256.txt | sha256sum -c -)
           sudo tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1
           node --version
