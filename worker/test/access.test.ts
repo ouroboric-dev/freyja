@@ -219,6 +219,28 @@ describe('worker routes', () => {
     assert.equal(headers.get('x-beads-actor')?.includes('@'), false);
   });
 
+  test('a write route with only a CF_Authorization cookie forwards the public name as the actor', async () => {
+    // /api/* is a public path override, so Access never injects the
+    // assertion header there; the signed-in browser carries the
+    // assertion as the CF_Authorization cookie instead.
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    stubJwksFetch();
+    const response = await worker.fetch(
+      new Request(`${BOARD_URL}/api/issues`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          cookie: `CF_Authorization=${signAssertion()}`,
+        },
+        body: JSON.stringify({ title: 'From the board' }),
+      }),
+      withBinding(calls),
+    );
+    assert.equal(response.status, 200);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].headers.get('x-beads-actor'), 'founder');
+  });
+
   test('a write route with a made-up email forwards its mapped public name, not the email', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     stubJwksFetch();

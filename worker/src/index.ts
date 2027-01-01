@@ -163,6 +163,20 @@ function publicActor(claims: AccessClaims, env: WorkerEnv): string | undefined {
   return undefined;
 }
 
+/** The Access assertion for a request: the `Cf-Access-Jwt-Assertion`
+ * header when Access authenticated the path, else the
+ * `CF_Authorization` cookie Access sets on the domain after a
+ * sign-in. `/api/*` is a public path override, so Access never
+ * injects the header there — without the cookie, a signed-in
+ * browser's writes would look exactly like a guest's. */
+function assertionFromRequest(request: Request): string | null {
+  const header = request.headers.get('Cf-Access-Jwt-Assertion');
+  if (header) return header;
+  const cookie = request.headers.get('cookie') ?? '';
+  const match = /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(cookie);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 function isWriteRoute(method: string, pathname: string): boolean {
   return (
     (method === 'POST' && pathname === '/api/issues') ||
@@ -199,7 +213,7 @@ export default {
     // override), so a verified assertion here means the browser just
     // signed in; send it back to the board. Without one, refuse.
     if (url.pathname === '/__signin') {
-      const assertion = request.headers.get('Cf-Access-Jwt-Assertion');
+      const assertion = assertionFromRequest(request);
       if (assertion) {
         try {
           await verifyAccessAssertion(assertion, env.TEAM_DOMAIN ?? '', env.AUDIENCE ?? '');
@@ -228,12 +242,13 @@ export default {
 
     let actor: string | undefined;
     if (isWrite) {
-      const assertion = request.headers.get('Cf-Access-Jwt-Assertion');
+      const assertion = assertionFromRequest(request);
       if (!assertion) {
         // No assertion at all: send the browser to the protected
         // sign-in path so Access can challenge it. An assertion
         // that fails verification below is refused, not redirected,
         // so a signed-in non-writer does not loop through login.
+        console.warn('write: request without an Access assertion (header or CF_Authorization cookie)');
         return Response.redirect(new URL('/__signin', request.url), 302);
       }
       try {
