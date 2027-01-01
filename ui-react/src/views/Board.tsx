@@ -88,6 +88,7 @@ export function Board() {
   // invalidates the list and delivers new dataUpdatedAt / issue objects
   // while the issue is still closed, and the banner must survive that.
   const [dragUndo, setDragUndo] = useState<{ id: string; title: string; from: string; to: string } | null>(null);
+  const [dragError, setDragError] = useState<string | null>(null);
   const dragSeenRef = useRef(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor));
 
@@ -151,16 +152,27 @@ export function Board() {
     const action = dropAction(String(over.id), issue);
     if (!action) return;
     const from = String(issue.status ?? "");
+    setDragError(null);
+    const onDragError = (error: unknown) => {
+      // A 401 queues a pending action and the page banner offers
+      // sign-in; every other failure must be visible, not swallowed.
+      if (isSignInNeeded(error)) return;
+      if (error instanceof ApiError && error.status === 422) setDragError(error.message);
+      else if (error instanceof ApiError && error.status >= 500) setDragError("The tracker returned an error. Try again.");
+      else setDragError("The tracker could not be reached. Try again.");
+    };
     if (action.kind === "close") {
       dragSeenRef.current = false;
       close.mutate({ id: issue.id }, {
         onSuccess: () => setDragUndo({ id: issue.id, title: issue.title ?? issue.id, from, to: "closed" }),
+        onError: onDragError,
       });
     }
     else if (action.body.status) {
       dragSeenRef.current = false;
       update.mutate({ id: issue.id, body: action.body }, {
         onSuccess: () => setDragUndo({ id: issue.id, title: issue.title ?? issue.id, from, to: String(action.body.status) }),
+        onError: onDragError,
       });
     }
   }
@@ -180,6 +192,13 @@ export function Board() {
         <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-md border border-crit bg-surface p-4">
           <p>{fetchErrorMessage(query.error, query.data !== undefined)}</p>
           <Button type="button" variant="outline" onClick={() => void query.refetch()}>Retry</Button>
+        </div>
+      ) : null}
+
+      {dragError ? (
+        <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-md border border-crit bg-surface p-3 text-small">
+          <span>{dragError}</span>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setDragError(null)}>Dismiss</Button>
         </div>
       ) : null}
 

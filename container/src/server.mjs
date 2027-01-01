@@ -170,6 +170,19 @@ export function createBoardServer(options = {}) {
     const runMain = async (args, successStatus) => {
       const result = await runBd(args, env, actorValue);
       if (result.code !== 0) {
+        // bd reports refusals as JSON on stdout (e.g. closing a blocked
+        // issue); surface its reason as a 422 instead of a generic 502.
+        try {
+          const parsed = JSON.parse(result.stdout);
+          if (parsed && typeof parsed === 'object' && typeof parsed.error === 'string') {
+            const detail = Array.isArray(parsed.failed) && typeof parsed.failed[0]?.error === 'string'
+              ? parsed.failed[0].error
+              : parsed.error;
+            return { status: 422, error: detail };
+          }
+        } catch {
+          // Not JSON: fall through to the stderr classification.
+        }
         return { status: classifyBdFailure(result), error: 'bd command failed' };
       }
       try {
