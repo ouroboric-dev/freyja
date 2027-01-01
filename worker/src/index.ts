@@ -307,7 +307,8 @@ export default {
     }
 
     if (isWrite && !upstream.ok) {
-      console.warn(`write: container returned ${upstream.status} for ${request.method} ${url.pathname}`);
+      const detail = (await upstream.clone().text()).slice(0, 200);
+      console.warn(`write: container returned ${upstream.status} for ${request.method} ${url.pathname}: ${detail}`);
     }
     const response = new Response(upstream.body, upstream);
     if (isRead && ttl > 0) {
