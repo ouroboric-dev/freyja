@@ -1,6 +1,6 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createBoardServer, ensureInitialized, seedDoltCreds, startBoardServer } from '../src/server.mjs';
@@ -455,6 +455,37 @@ describe('bridge writes', { concurrency: 1 }, () => {
 });
 
 describe('cold start', () => {
+  test('ensureInitialized creates a missing BEADS_DIR parent before bd init', async () => {
+    // Real bd refuses init when the parent of BEADS_DIR does not
+    // exist (workspacegate), which is the container's cold start
+    // with BEADS_DIR=/data/.beads and no /data.
+    const gateBin = join(workDir, 'gate-bin');
+    mkdirSync(gateBin, { recursive: true });
+    writeFileSync(
+      join(gateBin, 'bd'),
+      `#!/bin/sh
+if [ "$1" = "init" ]; then
+  parent=$(dirname "$BEADS_DIR")
+  [ -d "$parent" ] || { echo "workspacegate: gate parent must exist" >&2; exit 1; }
+  mkdir -p "$BEADS_DIR"
+  touch "$BEADS_DIR/metadata.json"
+  exit 0
+fi
+if [ "$1" = "metrics" ]; then exit 0; fi
+exit 1
+`,
+    );
+    chmodSync(join(gateBin, 'bd'), 0o755);
+    const nested = join(workDir, 'missing', 'parent', '.beads');
+    await ensureInitialized({
+      PATH: `${gateBin}:${process.env.PATH ?? ''}`,
+      BEADS_DIR: nested,
+      HOME: workDir,
+      BOARD_REMOTE: 'https://example.test/tracker',
+    });
+    assert.ok(existsSync(nested));
+  });
+
   test('an uninitialized BEADS_DIR runs bd init --remote then bd metrics off, once', async () => {
     const coldDir = join(workDir, 'cold-beads');
     const coldLog = join(workDir, 'cold-argv.log');

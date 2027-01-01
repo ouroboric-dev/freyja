@@ -89,6 +89,9 @@ export async function ensureInitialized(env = process.env) {
   if (existsSync(join(beadsDir, 'metadata.json'))) {
     return;
   }
+  // bd refuses init when the parent of BEADS_DIR does not exist
+  // (workspacegate); the container starts with no /data.
+  mkdirSync(beadsDir, { recursive: true });
   const init = await runBd(['init', '--remote', env.BOARD_REMOTE], env);
   if (init.code !== 0) {
     throw new Error(`bd init --remote failed (exit ${init.code})`);
